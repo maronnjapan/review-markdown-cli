@@ -8,6 +8,7 @@ export const USAGE = `Usage: review-markdown [targetDir] [options]
        review-markdown config <command> [options]
        review-markdown context <command> [options]
        review-markdown extension [--path]
+       review-markdown terminal <command> [options]
 
 Options:
   -p, --port <number>   ローカルサーバーのポート番号（既定: 3000）
@@ -61,6 +62,16 @@ Meet Captions Memo:
   書き込めるのは文字起こし用に決めたファイルだけです（既定は meet-captions 配下と
   *.transcript.md。設定ファイルの transcriptFiles で変えられます）。原稿のパスを
   書いたまま繋いで、本文の途中に発言が挟まっていくのを防ぐためです。
+
+Terminal:
+  生成AIにターミナルで書かせた資料は、書いたターミナル（tmux のペイン）と結んでおけます。
+  結んだ資料を開くと、「ターミナル」の画面から、そのターミナルのAIへ指示を渡せます。
+  Claude Code なら、フックで書いた資料を自動で結べます。
+
+    review-markdown terminal setup claude     # .claude/settings.json へ足すフックが出る
+    review-markdown terminal link docs/a.md   # フックの無いAIは、AIのペインで手で結ぶ
+
+  詳しくは review-markdown terminal --help を参照してください。
 
 AI provider:
   どのAIで走らせるかは設定ファイルの aiProvider で選びます（codex / claude / langchain、

@@ -39,6 +39,7 @@ import {
 } from './reviewStore.js';
 import { createSettings } from './settings.js';
 import { serveStatic } from './staticFiles.js';
+import { createTerminalLinks, NOT_LINKED_MESSAGE, unavailableMessage } from './terminalLinks.js';
 import { createTranscriptScope, transcriptScopeMessage } from './transcriptFiles.js';
 
 /**
@@ -88,6 +89,10 @@ const ROUTES = [
   // のにAIが読み直す見守りだけで、それは `changeAutoTasks` の `watch` で断ります。
   { methods: ['GET'], pathname: '/api/tasks', handle: readAutoTasks },
   { methods: ['POST'], pathname: '/api/tasks', handle: changeAutoTasks },
+  // 資料を書いたターミナル（`src/terminalLinks.js`）。結び付きを読み、指示を渡し、外します。
+  // 端末へ文字を打ち込む窓口なので、AIの窓口と同じく起動ごとのトークンと同一オリジンに限ります。
+  { methods: ['GET', 'DELETE'], pathname: '/api/terminal', handle: terminalLink },
+  { methods: ['POST'], pathname: '/api/terminal/send', handle: sendToTerminal },
   { methods: ['POST'], pathname: '/api/ai/tasks/extract', handle: extractTasksWithAi },
   { methods: ['POST'], pathname: '/api/ai/tasks/run', handle: runTaskWithAi },
   { methods: ['GET'], pathname: '/api/live-captions/token', handle: liveCaptionsTokenInfo },
@@ -119,7 +124,9 @@ export function createRequestHandler({
   autoTasks = null,
   // 文字起こしに使えるファイルの範囲（`transcriptFiles.js`）。字幕の追記と聞き直しは、
   // ここに当たるファイルだけで動きます。
-  transcripts = createTranscriptScope()
+  transcripts = createTranscriptScope(),
+  // 資料と、それを書いたターミナルの台帳（`terminalLinks.js`）。
+  terminalLinks = createTerminalLinks()
 }) {
   return async function handleRequest(request, response) {
     const url = new URL(request.url, 'http://localhost');
@@ -150,6 +157,7 @@ export function createRequestHandler({
       settings,
       autoTasks,
       transcripts,
+      terminalLinks,
       features: settings.features,
       request,
       response,
@@ -1093,6 +1101,15 @@ async function saveDirectoryContext({ rootDir, request, response }) {
 
 async function exportReview({ rootDir, filter, features, url, response }) {
   const relativeFile = reviewTarget(rootDir, filter, url.searchParams.get('path'));
+  const { markdown } = await writeReviewExport(rootDir, relativeFile, features);
+  return sendBuffer(response, Buffer.from(markdown, 'utf8'), { 'Content-Type': 'text/markdown; charset=utf-8' }, false);
+}
+
+/**
+ * 生成AI向けのレビューMarkdown（`.review/<target>.review.md`）を書き出します。
+ * 画面の「出力」と、ターミナルへコメントを渡すとき（`sendToTerminal`）が同じものを書きます。
+ */
+async function writeReviewExport(rootDir, relativeFile, features) {
   const review = await readReview(rootDir, relativeFile);
   // 出力したレビューを渡す相手には、どの前提の上で読まれたレビューかまで届けます。
   // ディレクトリ全体の前提は別のファイルにあるので、ここで足してから組み立てます。
@@ -1109,10 +1126,89 @@ async function exportReview({ rootDir, filter, features, url, response }) {
   const outputPath = await exportPathForExistingReview(rootDir, relativeFile);
   await fs.mkdir(path.dirname(outputPath), { recursive: true });
   await fs.writeFile(outputPath, markdown, 'utf8');
-  return sendBuffer(response, Buffer.from(markdown, 'utf8'), { 'Content-Type': 'text/markdown; charset=utf-8' }, false);
+  return { markdown, outputPath };
 }
 
-/** Normalizes the requested path and refuses anything the include/exclude patterns hide. */
+/**
+ * この資料を書いたターミナルとの結び付き（GET）と、その取り外し（DELETE）です。
+ *
+ * 結ばれていないことはエラーにしません。画面はこの答えを見て、結び方を出します。
+ */
+async function terminalLink(context) {
+  const { rootDir, filter, terminalLinks, request, response, url } = context;
+  authorizeAiRequest(context);
+  if (request.method === 'DELETE') {
+    const body = await readJsonBody(request);
+    const relativeFile = reviewTarget(rootDir, filter, body.path);
+    const removed = await terminalLinks.unlink(path.join(rootDir, relativeFile));
+    return sendJson(response, { removed, link: null });
+  }
+  const relativeFile = reviewTarget(rootDir, filter, url.searchParams.get('path'));
+  const current = await terminalLinks.status(path.join(rootDir, relativeFile));
+  return sendJson(response, { link: current ? publicTerminalLink(current, rootDir, relativeFile) : null });
+}
+
+/**
+ * 資料を書いたターミナルへ指示を渡します。
+ *
+ * `attachReview` を付けると、生成AI向けのレビューMarkdownを書き出してから、その場所を
+ * 指示の末尾へ添えます。コメントの文面を指示へ流し込まないのは、長いコメントの束を
+ * 端末へ貼り付けるより、AIが自分でファイルを読むほうが確かで、続けて読み返せるからです。
+ */
+async function sendToTerminal(context) {
+  const { rootDir, filter, features, terminalLinks, request, response } = context;
+  authorizeAiRequest(context);
+  const body = await readJsonBody(request);
+  const relativeFile = reviewTarget(rootDir, filter, body.path);
+  const documentPath = path.join(rootDir, relativeFile);
+  // 書き出す前に、送れる相手かを確かめます。送れないのに `.review.md` だけ書き換わると、
+  // 何が起きたのかが画面から分かりません。
+  const current = await terminalLinks.status(documentPath);
+  if (!current) throw httpError(NOT_LINKED_MESSAGE, 404);
+  if (!current.ready) throw httpError(unavailableMessage(current.reason), 409);
+
+  let text = String(body.text ?? '');
+  if (body.attachReview === true) {
+    const { outputPath } = await writeReviewExport(rootDir, relativeFile, features);
+    text = `${text.trim()}\n\nレビューコメント: ${pathForAgent(current, outputPath)}`;
+  }
+  const sent = await terminalLinks.send(documentPath, text, { submit: body.submit !== false });
+  return sendJson(response, {
+    link: publicTerminalLink(sent, rootDir, relativeFile),
+    sentAt: sent.sentAt,
+    submitted: sent.submitted
+  });
+}
+
+/**
+ * 画面へ返す結び付き。ソケットの場所やペインのPIDのような、画面が使わない内訳は出しません。
+ * 資料のパスは、AIが動いている場所から見た形で返します。指示の中で資料を名指しするとき、
+ * AIがそのまま開ける形にするためです。
+ */
+function publicTerminalLink(link, rootDir, relativeFile) {
+  return {
+    transport: link.transport,
+    agent: link.agent || '',
+    location: link.location || link.pane,
+    command: link.command || '',
+    ready: Boolean(link.ready),
+    reason: link.reason || '',
+    message: link.ready ? '' : unavailableMessage(link.reason),
+    linkedAt: link.linkedAt,
+    documentForAgent: pathForAgent(link, path.join(rootDir, relativeFile))
+  };
+}
+
+/** AIが動いているディレクトリの中なら相対パス、外なら絶対パス。 */
+function pathForAgent(link, absolutePath) {
+  const base = link.cwd ? path.resolve(link.cwd) : '';
+  const target = path.resolve(absolutePath);
+  if (!base) return target;
+  const relative = path.relative(base, target);
+  if (!relative || relative.startsWith('..') || path.isAbsolute(relative)) return target;
+  return relative.split(path.sep).join('/');
+}
+
 function reviewTarget(rootDir, filter, requestedPath) {
   const relativeFile = normalizeRelativePath(rootDir, requestedPath);
   if ((isMarkdownPath(relativeFile) || isPdfPath(relativeFile)) && !filter.matchesFile(relativeFile)) {

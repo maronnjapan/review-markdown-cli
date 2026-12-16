@@ -122,6 +122,14 @@ export const TOOL_PAGES = [
     title: 'タスク',
     panel: 'tasksPanel',
     lead: 'この文書でまだやることです。自分で書けますし、押せばAIが本文から起こします。'
+  },
+  {
+    key: 'terminal',
+    route: 'terminal',
+    label: 'ターミナル',
+    title: 'ターミナルへ指示',
+    panel: 'terminalPanel',
+    lead: 'この資料を書いたターミナルのAIへ、ここから指示を渡します。'
   }
 ];
 

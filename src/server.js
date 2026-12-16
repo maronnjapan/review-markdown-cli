@@ -9,6 +9,7 @@ import { sendError } from './http.js';
 import { createPathFilter } from './pathFilter.js';
 import { createRequestHandler } from './routes.js';
 import { createSettings, settingsFromOptions } from './settings.js';
+import { createTerminalLinks } from './terminalLinks.js';
 import { createTranscriptScope } from './transcriptFiles.js';
 
 export { listMarkdownFiles } from './markdownFiles.js';
@@ -46,6 +47,7 @@ export { listMarkdownFiles } from './markdownFiles.js';
  * @param {string} [options.aiToken] AIエンドポイントのトークン。既定は起動ごとの乱数。
  * @param {object} [options.autoTaskRunner] 自動タスクの実行係そのもの。渡すと組み立てません。
  * @param {Function} [options.log] 実行係がターミナルへ出す1行の渡し先。既定は console.log。
+ * @param {object} [options.terminalLinks] 資料とターミナルの台帳（`createTerminalLinks`）。
  */
 export function createServer(targetDir = '.', options = {}) {
   const rootDir = path.resolve(targetDir);
@@ -84,9 +86,13 @@ export function createServer(targetDir = '.', options = {}) {
     transcripts,
     log: options.log || ((line) => console.log(line))
   });
+  // 資料を書いたターミナルの台帳。AIの会話と同じ端末側の保存先に置きます。
+  const terminalLinks = options.terminalLinks || createTerminalLinks(
+    options.aiDataDir ? { dataDir: options.aiDataDir } : {}
+  );
   const handleRequest = createRequestHandler({
     rootDir, filter, aiService, aiToken, liveCaptionsToken, projectAiContext, settings, autoTasks, transcripts,
-    contextService
+    contextService, terminalLinks
   });
 
   const app = {

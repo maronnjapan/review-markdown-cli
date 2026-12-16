@@ -246,6 +246,27 @@ export const api = {
     return postJson('/api/tasks', payload, aiHeaders());
   },
 
+  /** この資料を書いたターミナルとの結び付き（`src/terminalLinks.js`）。結ばれていなければ link が null です。 */
+  async readTerminal(path) {
+    await ensureAiToken();
+    return fetchJson(`/api/terminal?path=${encodeURIComponent(path)}`, aiOptions());
+  },
+
+  /** 資料を書いたターミナルへ指示を渡します。`attachReview` でレビューMarkdownの場所を添えます。 */
+  async sendToTerminal(payload) {
+    await ensureAiToken();
+    return postJson('/api/terminal/send', payload, aiHeaders());
+  },
+
+  async unlinkTerminal(path) {
+    await ensureAiToken();
+    return fetchJson('/api/terminal', {
+      method: 'DELETE',
+      headers: { 'Content-Type': 'application/json', ...aiHeaders() },
+      body: JSON.stringify({ path })
+    });
+  },
+
   /** 「タスクを整理する」。いまの本文を読み直してタスクを起こし、任せた種類は実行します。 */
   async extractTasksWithAi(payload, options = {}) {
     await ensureAiToken();

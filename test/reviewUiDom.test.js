@@ -280,7 +280,8 @@ test('本文の隣に置かないものは、別タブでも開けるリンク�
       ['A', 'review', '#/ai-review/docs%2Fnote.md'],
       ['A', 'revise', '#/revise/docs%2Fnote.md'],
       ['A', 'recap', '#/recap/docs%2Fnote.md'],
-      ['A', 'tasks', '#/tasks/docs%2Fnote.md']
+      ['A', 'tasks', '#/tasks/docs%2Fnote.md'],
+      ['A', 'terminal', '#/terminal/docs%2Fnote.md']
     ]
   );
   // ファイル一覧へ戻る導線もリンクです。
