@@ -2706,7 +2706,7 @@ test('every side pane scrolls inside itself, so nothing is cut off below the fol
    * ページごとスクロールできることを見ます。
    */
   const toolPanels = [...document.querySelectorAll('.tool-page-body > section')];
-  assert.equal(toolPanels.length, 10, 'ツール画面のパネルを数え漏らしていない');
+  assert.equal(toolPanels.length, 11, 'ツール画面のパネルを数え漏らしていない');
   for (const panel of toolPanels) {
     assert.ok(
       selectors.every((selector) => !panel.matches(selector)),
