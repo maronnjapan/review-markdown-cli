@@ -105,6 +105,7 @@
               <a class="tool-link" data-tool-link="revise" href="#/">本文の修正</a>
               <a class="tool-link hidden" data-tool-link="recap" href="#/">文字起こし</a>
               <a class="tool-link hidden" data-tool-link="tasks" href="#/">タスク<span id="tasks-link-count" class="tab-count" hidden></span></a>
+              <a class="tool-link" data-tool-link="terminal" href="#/">ターミナル</a>
             </div>
           </nav>
           <section id="outline-panel" class="outline-panel hidden" role="tabpanel" aria-labelledby="outline-tab-button">
@@ -318,6 +319,7 @@
             <a class="tool-link" data-tool-link="revise" href="#/">本文の修正</a>
             <a class="tool-link hidden" data-tool-link="recap" href="#/">文字起こし</a>
             <a class="tool-link hidden" data-tool-link="tasks" href="#/">タスク</a>
+            <a class="tool-link" data-tool-link="terminal" href="#/">ターミナル</a>
           </nav>
         </header>
         <div class="tool-page-body">
@@ -407,6 +409,47 @@
               </form>
               <h3 id="saved-context-list-label" class="saved-context-list-label">保存した判断</h3>
               <div id="saved-context-list" class="saved-context-list"></div>
+            </div>
+          </section>
+          <section id="terminal-panel" class="terminal-panel tool-panel card hidden" aria-live="polite">
+            <div class="pane-scroll">
+              <div class="ai-header">
+                <div>
+                  <p class="eyebrow">Terminal</p>
+                  <h2>ターミナルへ指示</h2>
+                </div>
+                <span id="terminal-state" class="ai-context-state">未確認</span>
+              </div>
+              <p class="placement-hint">生成AIにターミナルで書かせた資料なら、書いたターミナル（tmux のペイン）へ、ここから指示を渡せます。渡した指示は、そのターミナルで自分で打ったときと同じようにAIへ届きます。</p>
+              <p id="terminal-status" class="ai-context-status" aria-live="polite"></p>
+              <p id="terminal-target" class="terminal-target" hidden></p>
+              <div id="terminal-setup" class="terminal-setup" hidden>
+                <p>この資料を書いたターミナルが記録されていません。AIを tmux の中で動かし、次のどちらかで結んでください。</p>
+                <p><strong>Claude Code：</strong>フックを足すと、書かせた資料が自動で結ばれます。足す設定は次のコマンドで出ます。</p>
+                <pre><code>review-markdown terminal setup claude</code></pre>
+                <p><strong>そのほかのAI：</strong>AIを動かしているペインで、資料を結びます（AI自身に走らせても構いません）。</p>
+                <pre><code id="terminal-link-command">review-markdown terminal link &lt;資料のパス&gt;</code></pre>
+              </div>
+              <form id="terminal-form" class="terminal-form hidden">
+                <label class="settings-field">
+                  <span class="settings-field-label">AIへの指示</span>
+                  <textarea id="terminal-input" rows="6" placeholder="例：2章の手順にロールバックの方法を足してください。"></textarea>
+                </label>
+                <label class="terminal-option">
+                  <input id="terminal-attach-review" type="checkbox">
+                  レビューコメントを添える（未解決の指摘を書き出したファイルの場所を、指示の末尾に足します）
+                </label>
+                <label class="terminal-option">
+                  <input id="terminal-submit" type="checkbox" checked>
+                  貼り付けたら送信する（外すと、ターミナルの入力欄に貼るだけで、送信はターミナルで押します）
+                </label>
+                <div class="terminal-actions">
+                  <button id="terminal-template" type="button" title="コメントへの対応を頼む文面を入れ、コメントを添えます">コメントへの対応を頼む</button>
+                  <button id="terminal-refresh" type="button">状態を確かめる</button>
+                  <button id="terminal-unlink" type="button">結び付きを外す</button>
+                  <button id="terminal-send" type="submit">ターミナルへ渡す</button>
+                </div>
+              </form>
             </div>
           </section>
           <section id="conversations-panel" class="conversations-panel tool-panel card hidden" aria-live="polite">
@@ -712,6 +755,7 @@
             <a class="tool-link" data-tool-link="revise" href="#/">本文の修正</a>
             <a class="tool-link hidden" data-tool-link="recap" href="#/">文字起こし</a>
             <a class="tool-link hidden" data-tool-link="tasks" href="#/">タスク</a>
+            <a class="tool-link" data-tool-link="terminal" href="#/">ターミナル</a>
           </nav>
         </header>
 

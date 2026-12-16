@@ -32,6 +32,7 @@ import { createLiveCaptionsController } from './liveCaptions.js';
 import { copyMemoTarget, createMemoComposer, newMemo, renderMemoList } from './memos.js';
 import { createSettingsController } from './settings.js';
 import { createSidePanes } from './sidePanes.js';
+import { createTerminalController } from './terminal.js';
 import {
   TOOL_PAGES,
   TOOL_ROUTES,
@@ -240,6 +241,14 @@ export function createApp(document, { api = defaultApi, pdfViewerFactory = creat
   ]);
   // 保存した判断（Context）。文書ごとの前提ではなくWorkspaceのものなので、操作盤は1つです。
   const savedContextPage = createSavedContextController({ refs, state, api, toaster });
+  // 資料を書いたターミナルへ指示を渡す画面。コメントを添えるときは先に保存します。
+  const terminalPage = createTerminalController({
+    refs,
+    state,
+    api,
+    toaster,
+    flushComments: () => commentSaves.flush()
+  });
   const editor = createEditor({
     refs,
     state,
@@ -492,6 +501,8 @@ export function createApp(document, { api = defaultApi, pdfViewerFactory = creat
       // 保存した判断は、開くたびに引き直します。別の画面やAIの提案から増えていることが
       // あるので、前に開いたときの一覧をそのまま出すと、直したはずのものが残って見えます。
       if (page.key === 'savedContext') savedContextPage.load();
+      // ターミナルの様子（閉じた、AIが終わった）は開くたびに変わりうるので、毎回聞き直します。
+      if (page.key === 'terminal') terminalPage.load();
       // 別の画面で交わした相談も、開いた時点の記録として並べ直します。
       if (page.key === 'chatLog') contextPage.renderConversations();
       return;

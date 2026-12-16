@@ -9,6 +9,7 @@ import { encodePairingCode } from '../src/pairing.js';
 import { DEFAULT_AUTO_TASK_ACTIONS, DEFAULT_AUTO_TASK_INTERVAL_SECONDS } from '../src/autoTaskVocabulary.js';
 import { createServer, listenOnAvailablePort } from '../src/server.js';
 import { createSettingsFile } from '../src/settings.js';
+import { TERMINAL_USAGE, parseTerminalArgs, runTerminalCommand } from '../src/terminalCommand.js';
 
 const argv = process.argv.slice(2);
 // `config` is only a subcommand when written exactly like that; a directory of
@@ -20,6 +21,8 @@ if (argv[0] === 'extension') runSubcommand(runExtensionCommand(argv.slice(1)));
 // 保存した判断の預け先は、このCLIとは別のサービスです（`context-api/`）。
 // ここからできるのは、繋がるかどうかを確かめることだけです。
 if (argv[0] === 'context') await runContext(argv.slice(1));
+// 資料と、それを書いたターミナル（tmux のペイン）を結びます。AIのCLIのフックからも呼ばれます。
+if (argv[0] === 'terminal') await runTerminal(argv.slice(1));
 
 const options = await readOptions();
 if (options.help) {
@@ -98,6 +101,19 @@ async function runContext(contextArgv) {
     endpoint: parsed.endpoint ?? config.contextEndpoint,
     token: parsed.token ?? config.contextToken
   }));
+}
+
+/** `review-markdown terminal`。引数の誤りだけは、使い方を添えて止めます。 */
+async function runTerminal(terminalArgv) {
+  let parsed;
+  try {
+    parsed = parseTerminalArgs(terminalArgv);
+  } catch (error) {
+    console.error(`Error: ${error.message}`);
+    console.error(`\n${TERMINAL_USAGE}`);
+    return process.exit(1);
+  }
+  runSubcommand(await runTerminalCommand(parsed));
 }
 
 async function runConfig(configArgv) {
